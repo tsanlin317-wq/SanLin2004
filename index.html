@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pink Boutique - Final Cloud</title>
+    <style>
+        :root { --pink-bg: #fdf2f8; --pink-main: #ff85c0; --pink-dark: #d53f8c; --border-color: #fbcfe8; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--pink-bg); padding: 10px; margin: 0; color: #000; }
+        .greeting { background: linear-gradient(135deg, #f687b3, #d53f8c); color: white; padding: 15px; border-radius: 15px; text-align: center; margin-bottom: 15px; font-weight: 900; }
+        .card { background: white; padding: 15px; border-radius: 20px; margin-bottom: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border: 2.5px solid var(--border-color); }
+        h2 { color: var(--pink-dark); text-align: center; font-weight: 900; font-size: 1rem; margin-top: 0; }
+        
+        /* Summary Design */
+        .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .sum-card { padding: 12px; border-radius: 15px; color: white; text-align: center; font-weight: 900; font-size: 0.8rem; }
+        .sum-today { background: #38a169; }
+        .sum-month { background: #2c5282; }
+
+        input { width: 100%; padding: 12px; margin: 5px 0; border-radius: 12px; border: 2px solid var(--border-color); box-sizing: border-box; font-weight: 900; }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #fce7f3; padding: 10px 5px; border: 2.2px solid var(--border-color); font-weight: 900; font-size: 0.75rem; }
+        td { padding: 10px 5px; border: 2.2px solid var(--border-color); text-align: center; font-weight: 900; font-size: 0.8rem; background: #fff; }
+        
+        .display-img { width: 60px; height: 60px; border-radius: 8px; object-fit: cover; }
+        .btn-sell { background: #3182ce; color: white; border: none; padding: 10px; border-radius: 8px; font-weight: 900; width: 100%; cursor: pointer; }
+        .profit-text { color: #2f855a; font-weight: 900; }
+        .loader { display:none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); z-index: 100; justify-content: center; align-items: center; font-weight: 900; }
+    </style>
+</head>
+<body>
+
+<div id="loading" class="loader">⚙️ စနစ်လည်ပတ်နေသည်...</div>
+
+<div class="container">
+    <div class="greeting">🌸 PINK BOUTIQUE - CLOUD V6 🌸</div>
+
+    <div class="summary-grid">
+        <div class="sum-card sum-today" id="todayBox">📅 ယနေ့အမြတ်<br>0 Ks</div>
+        <div class="sum-card sum-month" id="monthBox">🗓️ ယခုလအမြတ်<br>0 Ks</div>
+    </div>
+
+    <div class="card">
+        <h2>➕ ပစ္စည်းအသစ်ထည့်ရန်</h2>
+        <input type="text" id="itemName" placeholder="အထည်အမည်">
+        <input type="number" id="buyP" placeholder="ဝယ်ဈေး">
+        <input type="number" id="sellP" placeholder="ရောင်းဈေး">
+        <input type="number" id="qty" placeholder="အရေအတွက်">
+        <button style="width:100%; padding:12px; background:var(--pink-main); color:white; border:none; border-radius:12px; font-weight:900;" onclick="saveToCloud()">စာရင်းသွင်းမည်</button>
+    </div>
+
+    <div class="card">
+        <h2>📦 လက်ကျန်စာရင်း (SEARCH)</h2>
+        <input type="text" id="invSearch" placeholder="🔍 ရှာရန်..." onkeyup="filterInventory()">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:10%">စဉ်</th>
+                    <th>အမည်/ဈေး</th>
+                    <th style="width:15%">ကျန်</th>
+                    <th style="width:20%">ရောင်း</th>
+                </tr>
+            </thead>
+            <tbody id="inventoryBody"></tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2 style="color:#2c5282">📝 အရောင်းမှတ်တမ်း (LOGS)</h2>
+        <input type="text" id="logSearch" placeholder="🔍 မှတ်တမ်းရှာရန်..." onkeyup="filterLogs()">
+        <table>
+            <thead>
+                <tr>
+                    <th>အမည်/နေ့စွဲ</th>
+                    <th style="width:18%">ဝယ်</th>
+                    <th style="width:18%">ရောင်း</th>
+                    <th style="width:20%">အမြတ်</th>
+                </tr>
+            </thead>
+            <tbody id="salesLogs"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzUTRFKOAakTGmLt0iul44vGP4M0W1dyKMtwFiRzvZO3EL234DE0WLaimN-VxP-8Vv95Q/exec";
+    let allInventory = [];
+    let allLogs = [];
+
+    async function loadData() {
+        document.getElementById('loading').style.display = 'flex';
+        const response = await fetch(SCRIPT_URL);
+        const data = await response.json();
+        allInventory = data.inventory;
+        allLogs = data.logs;
+        renderInventory(allInventory);
+        renderLogs(allLogs);
+        document.getElementById('loading').style.display = 'none';
+    }
+
+    function renderInventory(items) {
+        const body = document.getElementById('inventoryBody');
+        body.innerHTML = "";
+        items.forEach((i, idx) => {
+            body.innerHTML += `
+                <tr>
+                    <td>${idx + 1}</td>
+                    <td style="text-align:left; font-size:0.75rem;">
+                        <strong>${i.name}</strong><br>
+                        ဝယ်:${parseInt(i.buy).toLocaleString()} | ရောင်း:${parseInt(i.sell).toLocaleString()}
+                    </td>
+                    <td>${i.qty}</td>
+                    <td>
+                        <input type="number" id="sq-${i.id}" value="1" style="width:35px; text-align:center; padding:2px; margin-bottom:2px;"><br>
+                        <button class="btn-sell" onclick="sellItem('${i.id}', ${i.qty}, ${i.buy}, ${i.sell})">ရောင်း</button>
+                    </td>
+                </tr>
+            `;
+        });
+    }
+
+    function renderLogs(logs) {
+        const logBox = document.getElementById('salesLogs');
+        logBox.innerHTML = "";
+        let tProfit = 0, mProfit = 0;
+        const todayStr = new Date().toLocaleDateString();
+        const curMonth = new Date().getMonth();
+
+        logs.slice().reverse().forEach((l, idx) => {
+            const lDate = new Date(l.date);
+            const p = parseFloat(l.profit);
+            if(lDate.toLocaleDateString() === todayStr) tProfit += p;
+            if(lDate.getMonth() === curMonth) mProfit += p;
+
+            logBox.innerHTML += `
+                <tr>
+                    <td style="text-align:left; font-size:0.7rem;">
+                        <strong>${l.name}</strong> (${l.qty}ခု)<br>
+                        <small>${lDate.toLocaleDateString()} ${lDate.getHours()}:${lDate.getMinutes()}</small>
+                    </td>
+                    <td>${parseInt(l.bPrice || 0).toLocaleString()}</td>
+                    <td>${parseInt(l.sPrice || 0).toLocaleString()}</td>
+                    <td class="profit-text">${p.toLocaleString()}</td>
+                </tr>
+            `;
+        });
+        document.getElementById('todayBox').innerHTML = `📅 ယနေ့အမြတ်<br>${tProfit.toLocaleString()} Ks`;
+        document.getElementById('monthBox').innerHTML = `🗓️ ယခုလအမြတ်<br>${mProfit.toLocaleString()} Ks`;
+    }
+
+    async function sellItem(id, curQty, buy, sell) {
+        const sQty = document.getElementById('sq-'+id).value;
+        if(curQty - sQty < 0) return alert("မလောက်ပါ");
+        document.getElementById('loading').style.display = 'flex';
+        await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({ action: "sell", id, newQty: curQty-sQty, sellQty: sQty, profit: (sell-buy)*sQty }) });
+        location.reload();
+    }
+
+    async function saveToCloud() {
+        const name = document.getElementById('itemName').value;
+        const buy = document.getElementById('buyP').value;
+        const sell = document.getElementById('sellP').value;
+        const qty = document.getElementById('qty').value;
+        if(!name || !qty) return alert("ဖြည့်ပါ");
+        document.getElementById('loading').style.display = 'flex';
+        await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify({ action: "add", name, buy, sell, qty, img: "" }) });
+        location.reload();
+    }
+
+    function filterInventory() {
+        const term = document.getElementById('invSearch').value.toLowerCase();
+        renderInventory(allInventory.filter(i => i.name.toLowerCase().includes(term)));
+    }
+
+    function filterLogs() {
+        const term = document.getElementById('logSearch').value.toLowerCase();
+        renderLogs(allLogs.filter(l => l.name.toLowerCase().includes(term)));
+    }
+
+    loadData();
+</script>
+</body>
+</html>
